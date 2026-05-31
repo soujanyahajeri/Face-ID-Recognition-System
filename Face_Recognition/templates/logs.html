@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container wide">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div><h1>📊 Admin Dashboard</h1><p class="subtitle">Face ID Recognition System</p></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-secondary" onclick="loadLogs()">🔄 Refresh</button>
+        <a href="/"><button class="btn btn-outline">🏠 Home</button></a>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-number">{{ users|length }}</div><div class="stat-label">Registered Users</div></div>
+      <div class="stat-card"><div class="stat-number">{{ total_logins }}</div><div class="stat-label">Total Logins</div></div>
+    </div>
+
+    <h2 style="margin:24px 0 10px">👤 Registered Users</h2>
+    {% if users %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Registered At</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>{{ u.id }}</td>
+            <td><strong>{{ u.name }}</strong></td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.registered_at }}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteUser({{ u.id }},'{{ u.name }}')">🗑 Delete</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="status info">No users registered yet.</p>
+    {% endif %}
+
+    <h2 style="margin:28px 0 10px">📋 Login / Logout History</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Action</th><th>Time</th></tr></thead>
+        <tbody id="log-body"><tr><td colspan="4" style="text-align:center;color:#888">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    async function loadLogs() {
+      const res  = await fetch('/logs');
+      const logs = await res.json();
+      const body = document.getElementById('log-body');
+      if (!logs.length) { body.innerHTML='<tr><td colspan="4" style="text-align:center;color:#888">No logs yet.</td></tr>'; return; }
+      body.innerHTML = logs.map((l,i) => `
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${l.user_name||'Unknown'}</strong></td>
+          <td><span class="badge ${l.action==='login'?'badge-success':'badge-secondary'}">${l.action==='login'?'🔓 LOGIN':'🚪 LOGOUT'}</span></td>
+          <td>${l.timestamp}</td>
+        </tr>`).join('');
+    }
+
+    async function deleteUser(id, name) {
+      if (!confirm(`Delete "${name}"? This removes their face data.`)) return;
+      const res  = await fetch('/reset_user/'+id, { method:'DELETE' });
+      const data = await res.json();
+      alert(data.message);
+      if (data.success) location.reload();
+    }
+
+    loadLogs();
+  </script>
+</body>
+</html>

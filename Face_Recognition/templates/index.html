@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Face Login System</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="logo">🔒</div>
+    <h1>Face Login Portal</h1>
+    <p class="subtitle">Secure login using facial recognition</p>
+
+    <div class="camera-wrap">
+      <video id="video" autoplay playsinline muted></video>
+    </div>
+    <canvas id="canvas" style="display:none"></canvas>
+
+    <p id="status" class="status">Position your face and click Login.</p>
+
+    <!-- Shown after successful login -->
+    <div id="user-info" class="user-info" style="display:none">
+      ✅ Logged in as: <strong id="logged-user"></strong>
+    </div>
+
+    <!-- Main buttons -->
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="doLogin()">🔓 Login with Face</button>
+      <button class="btn btn-secondary" id="logout-btn" onclick="doLogout()">🚪 Logout</button>
+    </div>
+
+    <!-- My Dashboard button — shown after login -->
+    <div id="dashboard-btn" style="display:none; margin-top:10px;">
+      <div class="btn-group">
+        <a href="/my_dashboard">
+          <button class="btn btn-dashboard">📊 My Login History</button>
+        </a>
+      </div>
+    </div>
+
+    <div class="btn-group" style="margin-top:10px">
+      <a href="/register"><button class="btn btn-outline">➕ Register New Face</button></a>
+      <a href="/admin"><button class="btn btn-outline">🛠 Admin Panel</button></a>
+    </div>
+  </div>
+
+  <script>
+    const video  = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const status = document.getElementById('status');
+
+    navigator.mediaDevices.getUserMedia({ video:{ width:640, height:480, facingMode:'user' } })
+      .then(s => { video.srcObject = s; })
+      .catch(() => { status.textContent='⚠️ Camera access denied.'; status.className='status error'; });
+
+    function capture() {
+      canvas.width  = video.videoWidth  || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 1.0);
+    }
+
+    async function doLogin() {
+      status.textContent='🔍 Scanning face...'; status.className='status info';
+      try {
+        const res  = await fetch('/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ image:capture() }) });
+        const data = await res.json();
+        status.textContent = data.message;
+
+        if (data.already_logged_in) {
+          // Already logged in — show warning and highlight logout button
+          status.className = 'status warning';
+          document.getElementById('user-info').style.display    = 'block';
+          document.getElementById('logged-user').textContent    = data.name;
+          document.getElementById('dashboard-btn').style.display = 'block';
+          document.getElementById('logout-btn').style.background = '#e53e3e';
+          document.getElementById('logout-btn').textContent     = '🚪 Please Logout First!';
+        } else if (data.success) {
+          status.className = 'status success';
+          document.getElementById('user-info').style.display    = 'block';
+          document.getElementById('logged-user').textContent    = data.name;
+          document.getElementById('dashboard-btn').style.display = 'block';
+          document.getElementById('logout-btn').style.background = '';
+          document.getElementById('logout-btn').textContent     = '🚪 Logout';
+        } else {
+          status.className = 'status error';
+        }
+      } catch(e) { status.textContent='❌ Server error. Check terminal.'; status.className='status error'; }
+    }
+
+    async function doLogout() {
+      try {
+        const res  = await fetch('/logout', { method:'POST' });
+        const data = await res.json();
+        status.textContent = data.message;
+        status.className   = data.success ? 'status info' : 'status error';
+        if (data.success) {
+          document.getElementById('user-info').style.display     = 'none';
+          document.getElementById('dashboard-btn').style.display = 'none';
+          document.getElementById('logout-btn').style.background = '';
+          document.getElementById('logout-btn').textContent      = '🚪 Logout';
+        }
+      } catch(e) { status.textContent='❌ Server error.'; status.className='status error'; }
+    }
+  </script>
+</body>
+</html>

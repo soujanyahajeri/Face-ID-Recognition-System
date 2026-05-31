@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Login</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container" style="max-width:420px">
+    <div class="logo">🛠</div>
+    <h1>Admin Panel</h1>
+    <p class="subtitle">Login to manage users and view logs</p>
+    {% if error %}<p class="status error">{{ error }}</p>{% endif %}
+    <form method="POST" action="/admin">
+      <div class="form-group">
+        <input type="text"     name="username" placeholder="Username" class="input-field" required>
+        <input type="password" name="password" placeholder="Password" class="input-field" required>
+      </div>
+      <div class="btn-group">
+        <button type="submit" class="btn btn-primary">🔐 Login</button>
+        <a href="/"><button type="button" class="btn btn-outline">← Back</button></a>
+      </div>
+    </form>
+    <p class="subtitle" style="margin-top:16px;font-size:13px">
+      Default: <strong>admin</strong> / <strong>admin123</strong>
+    </p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register Face</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .preview-row { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin:14px 0; }
+    .preview-box { display:flex; flex-direction:column; align-items:center; gap:6px; }
+    .preview-box label { font-size:13px; font-weight:600; color:#4a5568; }
+    video { width:280px; height:210px; border-radius:10px; border:3px solid #e2e8f0; background:#000; object-fit:cover; display:block; }
+    #snap-box { width:280px; height:210px; border-radius:10px; border:3px dashed #cbd5e0; background:#f7fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; color:#a0aec0; font-size:13px; text-align:center; padding:10px; }
+    #snap-box.ready { border:3px solid #4c51bf; }
+    #snap-box img { width:100%; height:100%; object-fit:cover; border-radius:8px; }
+    .tips { background:#fffbeb; border:1px solid #f6e05e; border-radius:8px; padding:10px 14px; font-size:13px; color:#744210; text-align:left; margin:10px 0; }
+    .tips li { margin:3px 0; }
+    .step { font-weight:600; color:#2d3748; text-align:left; margin:14px 0 6px; }
+    .badge { display:inline-flex; align-items:center; justify-content:center; background:#4c51bf; color:#fff; border-radius:50%; width:22px; height:22px; font-size:12px; font-weight:700; margin-right:6px; }
+  </style>
+</head>
+<body>
+  <div class="container" style="max-width:680px">
+    <div class="logo">📸</div>
+    <h1>Register New Face</h1>
+    <p class="subtitle">Create your face ID profile in 3 steps</p>
+
+    <p class="step"><span class="badge">1</span> Enter your details</p>
+    <div class="form-group">
+      <input id="name"  type="text"  class="input-field" placeholder="Full Name"      required>
+      <input id="email" type="email" class="input-field" placeholder="Email Address"  required>
+    </div>
+
+    <p class="step"><span class="badge">2</span> Capture your face</p>
+    <div class="tips">
+      💡 <strong>Tips:</strong>
+      <ul>
+        <li>Look <strong>straight at the camera</strong></li>
+        <li>Sit in a <strong>well-lit room</strong> — face a lamp or window</li>
+        <li>Move <strong>closer</strong> to the camera so your face fills the frame</li>
+        <li>Remove glasses or hat if the camera struggles</li>
+      </ul>
+    </div>
+
+    <div class="preview-row">
+      <div class="preview-box">
+        <label>📷 Live Camera</label>
+        <video id="video" autoplay playsinline muted></video>
+      </div>
+      <div class="preview-box">
+        <label>🖼 Captured Photo</label>
+        <div id="snap-box">No photo yet.<br>Click "Take Photo" below.</div>
+      </div>
+    </div>
+    <canvas id="canvas" style="display:none"></canvas>
+
+    <div class="btn-group">
+      <button class="btn btn-outline" onclick="takePhoto()">📸 Take Photo</button>
+      <button class="btn btn-secondary" onclick="retake()">🔄 Retake</button>
+    </div>
+
+    <p class="step"><span class="badge">3</span> Register</p>
+    <p id="status" class="status">Take a photo first, then click Register.</p>
+    <div class="btn-group">
+      <button id="reg-btn" class="btn btn-primary" onclick="doRegister()" disabled style="opacity:.5;cursor:not-allowed">✅ Register Face</button>
+      <a href="/"><button class="btn btn-outline">← Back</button></a>
+    </div>
+  </div>
+
+  <script>
+    const video  = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const snapBox = document.getElementById('snap-box');
+    const status = document.getElementById('status');
+    const regBtn = document.getElementById('reg-btn');
+    let captured = null;
+
+    navigator.mediaDevices.getUserMedia({ video:{ width:{ ideal:1280 }, height:{ ideal:720 }, facingMode:'user' } })
+      .then(s => { video.srcObject = s; })
+      .catch(() => { status.textContent='⚠️ Camera denied. Allow camera and refresh.'; status.className='status error'; });
+
+    function takePhoto() {
+      canvas.width  = video.videoWidth  || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      captured = canvas.toDataURL('image/jpeg', 1.0);
+      const img = document.createElement('img');
+      img.src = captured;
+      snapBox.innerHTML = ''; snapBox.appendChild(img); snapBox.className = 'ready';
+      regBtn.disabled = false; regBtn.style.opacity='1'; regBtn.style.cursor='pointer';
+      status.textContent = '✅ Photo captured! Click Register Face.'; status.className='status success';
+    }
+
+    function retake() {
+      captured = null;
+      snapBox.innerHTML = 'No photo yet.<br>Click "Take Photo" below.'; snapBox.className='';
+      regBtn.disabled=true; regBtn.style.opacity='.5'; regBtn.style.cursor='not-allowed';
+      status.textContent='Take a photo first, then click Register.'; status.className='status';
+    }
+
+    async function doRegister() {
+      const name  = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      if (!name)  { status.textContent='⚠️ Enter your name.';  status.className='status error'; return; }
+      if (!email || !email.includes('@')) { status.textContent='⚠️ Enter a valid email.'; status.className='status error'; return; }
+      if (!captured) { status.textContent='⚠️ Take a photo first.'; status.className='status error'; return; }
+
+      status.textContent='⏳ Detecting face and saving... Please wait.'; status.className='status info';
+      regBtn.disabled=true; regBtn.style.opacity='.5';
+
+      try {
+        const res  = await fetch('/register', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, email, image: captured }) });
+        const data = await res.json();
+        status.textContent = data.message; status.className = data.success ? 'status success' : 'status error';
+        if (data.success) {
+          document.getElementById('name').value=''; document.getElementById('email').value='';
+          retake();
+          setTimeout(() => { if(confirm('Registered! Go to login?')) window.location.href='/'; }, 500);
+        } else {
+          regBtn.disabled=false; regBtn.style.opacity='1'; regBtn.style.cursor='pointer';
+        }
+      } catch(e) {
+        status.textContent='❌ Server error. Check the terminal.'; status.className='status error';
+        regBtn.disabled=false; regBtn.style.opacity='1'; regBtn.style.cursor='pointer';
+      }
+    }
+  </script>
+</body>
+</html>
